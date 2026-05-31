@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  COMPLETED
+  FAILED
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+  contacts    Contact[]
+  campaigns   Campaign[]
+  settings    Setting?
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  password    String
+  name        String?
+  role        Role     @default(USER)
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Contact {
+  id          String   @id @default(cuid())
+  phone       String
+  name        String?
+  email       String?
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id])
+  tags        Tag[]
+  campaigns   CampaignContact[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([phone, companyId])
+}
+
+model Tag {
+  id          String   @id @default(cuid())
+  name        String
+  companyId   String
+  contacts    Contact[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([name, companyId])
+}
+
+model Campaign {
+  id          String         @id @default(cuid())
+  title       String
+  content     String
+  mediaUrl    String?
+  mediaType   String?        // 'IMAGE' | 'DOCUMENT' | 'TEXT'
+  scheduledAt DateTime?
+  status      CampaignStatus @default(DRAFT)
+  companyId   String
+  company     Company        @relation(fields: [companyId], references: [id])
+  contacts    CampaignContact[]
+  messageLogs MessageLog[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model CampaignContact {
+  id          String   @id @default(cuid())
+  campaignId  String
+  contactId   String
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status      String   @default("PENDING") // PENDING, SENT, FAILED
+  error       String?
+  sentAt      DateTime?
+
+  @@unique([campaignId, contactId])
+}
+
+model MessageLog {
+  id          String   @id @default(cuid())
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id])
+  phone       String
+  content     String
+  status      String
+  error       String?
+  externalId  String?  // ID from Evolution API
+  createdAt   DateTime @default(now())
+}
+
+model AIGeneration {
+  id          String   @id @default(cuid())
+  prompt      String
+  content     String
+  tone        String
+  companyId   String
+  createdAt   DateTime @default(now())
+}
+
+model Setting {
+  id               String   @id @default(cuid())
+  companyId        String   @unique
+  company          Company  @relation(fields: [companyId], references: [id])
+  whatsappApiUrl   String?
+  whatsappApiKey   String?
+  whatsappInstance String?
+  aiApiKey         String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
